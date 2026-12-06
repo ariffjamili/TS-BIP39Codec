@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-06
+
 ### Added
 
 - `bip39_codec.html`: a single-file browser edition that works offline with no installation. It has encode, decode, checksum, last-word and self-test modes, an embedded wordlist checked against the official SHA-256 hash, hidden input by default and a Content-Security-Policy that blocks network requests.
@@ -34,5 +36,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - README, user guide and changelog.
 - MIT License.
 
-[Unreleased]: https://github.com/ariffjamili/TS-BIP39Codec/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/ariffjamili/TS-BIP39Codec/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/ariffjamili/TS-BIP39Codec/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/ariffjamili/TS-BIP39Codec/releases/tag/v1.0.0

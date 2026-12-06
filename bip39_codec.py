@@ -17,7 +17,7 @@ import sys
 import unicodedata
 from pathlib import Path
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 DEFAULT_WORDLIST = Path(__file__).resolve().parent / "english.txt"
 
