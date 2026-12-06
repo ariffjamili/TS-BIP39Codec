@@ -9,6 +9,8 @@ It comes in two editions that give the same results:
 - **Command line:** `bip39_codec.py`, for Python 3.9 or newer.
 - **Browser:** `bip39_codec.html`, one self-contained file that runs in any modern browser with no installation. See [Browser edition](#browser-edition).
 
+**[Download bip39_codec.html](https://github.com/ariffjamili/TS-BIP39Codec/releases/latest/download/bip39_codec.html)** (latest release, one file, about 37 KB)
+
 > **Security warning**
 > A seed phrase is the full key to a crypto wallet. Run this tool only on a computer with the internet switched off. Never pass real words as command-line arguments, because your shell saves them in its history. Run the tool with no arguments to get a hidden prompt.
 
@@ -114,7 +116,7 @@ Checksum VALID (12 words, 128-bit entropy + 4-bit checksum)
 
 `bip39_codec.html` is a single file with the wordlist, the SHA-256 code and the interface built in. Nothing else is needed, so it suits phones, tablets and computers without Python.
 
-1. While online, download [`bip39_codec.html`](bip39_codec.html) (on GitHub, open the file and choose **Download raw file**).
+1. While online, [download `bip39_codec.html` from the latest release](https://github.com/ariffjamili/TS-BIP39Codec/releases/latest/download/bip39_codec.html). Save it; you don't need any other file. Alternatively, download it from [all releases](https://github.com/ariffjamili/TS-BIP39Codec/releases).
 2. Open it in a browser and run the **Self-test** tab. Every line should say `PASS`.
 3. Switch the internet off, then reopen the file. The page shows a red banner if the device still looks online.
 4. Use the **Words to binary**, **Binary to words** and **Find last word** tabs.
