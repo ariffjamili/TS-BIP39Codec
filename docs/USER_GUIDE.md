@@ -243,11 +243,11 @@ As long as you used the hidden prompt, your words were not saved in the computer
 
 ### Get the file
 
-1. While online, go to the [project page](https://github.com/ariffjamili/TS-BIP39Codec) and click `bip39_codec.html`.
-2. Click the **Download raw file** button (the arrow pointing down, at the top right of the file view).
+1. While online, open this link: [download `bip39_codec.html`](https://github.com/ariffjamili/TS-BIP39Codec/releases/latest/download/bip39_codec.html). It always gives you the newest version, and the download starts straight away.
+2. If your browser asks what to do with the file, choose **Save** or **Download**.
 3. Keep the file somewhere easy to find, such as your Desktop or a USB stick. On a phone, save it to the Files app.
 
-Download it from the project page only. A copy someone sends you could have been changed to steal your words.
+Download it only from this link or the [project's releases page](https://github.com/ariffjamili/TS-BIP39Codec/releases). A copy someone sends you could have been changed to steal your words.
 
 ### Run the self-test
 
