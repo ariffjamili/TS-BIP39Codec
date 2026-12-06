@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<!--
+  SPDX-License-Identifier: MIT
+  Copyright (c) 2026 Ariff Jamili Miskon (Toozkar Systems)
+
+  TS-BIP39 Codec, offline single-file browser edition.
+  Converts BIP39 words <-> 11-bit binary and verifies the checksum.
+  Everything runs in this file. It makes no network requests: the
+  Content-Security-Policy below blocks them. Use it on an offline device.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TS-BIP39 Codec (offline)</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --text: #1b1f24; --muted: #5d6673;
+    --border: #d8dde3; --accent: #1f5fbf; --accent-text: #ffffff;
+    --ok: #17803d; --ok-bg: #e7f6ec; --bad: #b42318; --bad-bg: #fdecea;
+    --warn: #8a5a00; --warn-bg: #fff6e0; --code-bg: #f0f2f5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111418; --panel: #1a1e24; --text: #e6e9ed; --muted: #9aa4b1;
+      --border: #2f353d; --accent: #5b9bff; --accent-text: #0b1220;
+      --ok: #5fd38a; --ok-bg: #12301f; --bad: #ff7b70; --bad-bg: #3a1714;
+      --warn: #ffc75a; --warn-bg: #3a2c0c; --code-bg: #232830;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 16px; }
+  .mono, textarea, code, table { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .banner { border-radius: 8px; padding: 10px 14px; margin: 0 0 12px; font-size: 14px; }
+  .banner.warn { background: var(--warn-bg); color: var(--warn); }
+  .banner.bad { background: var(--bad-bg); color: var(--bad); }
+  .banner.ok { background: var(--ok-bg); color: var(--ok); }
+  .banner b { font-weight: 600; }
+  nav { display: flex; gap: 4px; flex-wrap: wrap; margin: 16px 0 0; }
+  nav button {
+    border: 1px solid var(--border); border-bottom: none; background: transparent; color: var(--muted);
+    padding: 8px 14px; border-radius: 8px 8px 0 0; font: inherit; cursor: pointer;
+  }
+  nav button[aria-selected="true"] { background: var(--panel); color: var(--text); font-weight: 600; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 0 8px 8px 8px; padding: 16px; }
+  section[hidden] { display: none; }
+  label { display: block; font-weight: 600; margin: 0 0 6px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 0 0 8px; }
+  textarea {
+    width: 100%; min-height: 96px; resize: vertical; padding: 10px; font-size: 14px;
+    background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px;
+  }
+  textarea.masked { -webkit-text-security: disc; text-security: disc; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0 0; }
+  .row .spacer { flex: 1; }
+  button.primary, button.secondary {
+    font: inherit; padding: 7px 14px; border-radius: 6px; cursor: pointer; border: 1px solid var(--accent);
+  }
+  button.primary { background: var(--accent); color: var(--accent-text); }
+  button.secondary { background: transparent; color: var(--accent); }
+  .check { display: inline-flex; gap: 6px; align-items: center; font-weight: normal; margin: 0; font-size: 14px; }
+  .out { margin: 16px 0 0; }
+  .out:empty { display: none; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 4px 10px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; }
+  td.num, th.num { text-align: right; }
+  .phrase, .bits {
+    background: var(--code-bg); border-radius: 6px; padding: 8px 10px; margin: 10px 0 0;
+    word-break: break-word; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px;
+  }
+  .status { margin: 12px 0 0; border-radius: 6px; padding: 10px 12px; }
+  .status.ok { background: var(--ok-bg); color: var(--ok); }
+  .status.bad { background: var(--bad-bg); color: var(--bad); }
+  .status.warn { background: var(--warn-bg); color: var(--warn); }
+  .status .detail { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; margin-top: 4px; }
+  .words { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
+  .words span { background: var(--code-bg); border-radius: 4px; padding: 2px 8px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; }
+  details { margin: 20px 0 0; color: var(--muted); font-size: 14px; }
+  details summary { cursor: pointer; color: var(--text); font-weight: 600; }
+  details li { margin: 4px 0; }
+  footer { margin: 24px 0 0; color: var(--muted); font-size: 12px; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <h1>TS-BIP39 Codec</h1>
+  <p class="sub">Convert BIP39 seed words to 11-bit binary and back, and verify the checksum. Version 1.0.0, offline browser edition.</p>
+
+  <div class="banner warn"><b>Use offline only.</b> A seed phrase is the full key to a wallet. Switch off Wi-Fi and mobile data before you type real words, never screenshot this page, and close the tab when you finish.</div>
+  <div id="netBanner" class="banner bad" hidden><b>This device looks online.</b> Disconnect from the internet before you enter real words.</div>
+  <div id="listBanner" class="banner bad" hidden></div>
+
+  <nav role="tablist">
+    <button role="tab" data-tab="encode" aria-selected="true">Words to binary</button>
+    <button role="tab" data-tab="decode" aria-selected="false">Binary to words</button>
+    <button role="tab" data-tab="last" aria-selected="false">Find last word</button>
+    <button role="tab" data-tab="test" aria-selected="false">Self-test</button>
+  </nav>
+
+  <div class="panel">
+    <section id="tab-encode">
+      <label for="encIn">Words or prefixes</label>
+      <p class="hint">Separate with spaces or new lines. Any prefix of 4 or more letters works, for example <code>aban</code> for <code>abandon</code>.</p>
+      <textarea id="encIn" class="masked" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+      <div class="row">
+        <button class="primary" data-run="encode">Convert</button>
+        <button class="secondary" data-clear="enc">Clear</button>
+        <span class="spacer"></span>
+        <label class="check"><input type="checkbox" data-mask="encIn"> Show input</label>
+        <label class="check"><input type="checkbox" id="encEntropy"> Show entropy</label>
+      </div>
+      <div id="encOut" class="out"></div>
+    </section>
+
+    <section id="tab-decode" hidden>
+      <label for="decIn">11-bit binary</label>
+      <p class="hint">Only 0, 1 and whitespace. The total number of bits must be a multiple of 11.</p>
+      <textarea id="decIn" class="masked" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+      <div class="row">
+        <button class="primary" data-run="decode">Convert</button>
+        <button class="secondary" data-clear="dec">Clear</button>
+        <span class="spacer"></span>
+        <label class="check"><input type="checkbox" data-mask="decIn"> Show input</label>
+        <label class="check"><input type="checkbox" id="decEntropy"> Show entropy</label>
+      </div>
+      <div id="decOut" class="out"></div>
+    </section>
+
+    <section id="tab-last" hidden>
+      <label for="lastIn">First 11, 14, 17, 20 or 23 words</label>
+      <p class="hint">Lists every final word that gives a valid checksum. Only the last word can be recovered this way.</p>
+      <textarea id="lastIn" class="masked" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+      <div class="row">
+        <button class="primary" data-run="last">Find</button>
+        <button class="secondary" data-clear="last">Clear</button>
+        <span class="spacer"></span>
+        <label class="check"><input type="checkbox" data-mask="lastIn"> Show input</label>
+      </div>
+      <div id="lastOut" class="out"></div>
+    </section>
+
+    <section id="tab-test" hidden>
+      <p class="hint" style="margin-top:0">Runs the official BIP39 test vectors and checks the embedded wordlist against the SHA-256 of the official English list. Every line should say PASS.</p>
+      <div class="row" style="margin-top:0"><button class="primary" data-run="test">Run self-test</button></div>
+      <div id="testOut" class="out"></div>
+    </section>
+  </div>
+
+  <details>
+    <summary>How to use this file safely</summary>
+    <ol>
+      <li>Download this one HTML file while online. Keep a copy on a USB stick if you like.</li>
+      <li>Open it once and run the self-test. Every line should say PASS.</li>
+      <li>Switch off Wi-Fi, mobile data and any network cable, then reopen the file in the browser.</li>
+      <li>Practise with the public test phrase <code>abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about</code>.</li>
+      <li>Enter your real words, copy the result onto paper or metal by hand, then press Clear and close the browser.</li>
+    </ol>
+    <p>The page stores nothing, uses no cookies or local storage, and its security policy blocks every network request. The binary form is just as secret as the words. "Show entropy" reveals your seed in hex form, so leave it off unless you need it.</p>
+  </details>
+
+  <footer>TS-BIP39 Codec 1.0.0 · MIT License · Copyright (c) 2026 Ariff Jamili Miskon (Toozkar Systems)</footer>
+</main>
+
+<script>
+"use strict";
+(function () {
+  const OFFICIAL_WORDLIST_SHA256 = "2f5eed53a4727b4bf8880d8f3f199efc90e58503646d9ff8eff3a2ed3b24dbda";
+  const WORDLIST_TEXT = "abandon ability able about above absent absorb abstract absurd abuse access accident account accuse achieve acid acoustic acquire across act action actor actress actual adapt add addict address adjust admit adult advance advice aerobic affair afford afraid again age agent agree ahead aim air airport aisle alarm album alcohol alert alien all alley allow almost alone alpha already also alter always amateur amazing among amount amused analyst anchor ancient anger angle angry animal ankle announce annual another answer antenna antique anxiety any apart apology appear apple approve april arch arctic area arena argue arm armed armor army around arrange arrest arrive arrow art artefact artist artwork ask aspect assault asset assist assume asthma athlete atom attack attend attitude attract auction audit august aunt author auto autumn average avocado avoid awake aware away awesome awful awkward axis baby bachelor bacon badge bag balance balcony ball bamboo banana banner bar barely bargain barrel base basic basket battle beach bean beauty because become beef before begin behave behind believe below belt bench benefit best betray better between beyond bicycle bid bike bind biology bird birth bitter black blade blame blanket blast bleak bless blind blood blossom blouse blue blur blush board boat body boil bomb bone bonus book boost border boring borrow boss bottom bounce box boy bracket brain brand brass brave bread breeze brick bridge brief bright bring brisk broccoli broken bronze broom brother brown brush bubble buddy budget buffalo build bulb bulk bullet bundle bunker burden burger burst bus business busy butter buyer buzz cabbage cabin cable cactus cage cake call calm camera camp can canal cancel candy cannon canoe canvas canyon capable capital captain car carbon card cargo carpet carry cart case cash casino castle casual cat catalog catch category cattle caught cause caution cave ceiling celery cement census century cereal certain chair chalk champion change chaos chapter charge chase chat cheap check cheese chef cherry chest chicken chief child chimney choice choose chronic chuckle chunk churn cigar cinnamon circle citizen city civil claim clap clarify claw clay clean clerk clever click client cliff climb clinic clip clock clog close cloth cloud clown club clump cluster clutch coach coast coconut code coffee coil coin collect color column combine come comfort comic common company concert conduct confirm congress connect consider control convince cook cool copper copy coral core corn correct cost cotton couch country couple course cousin cover coyote crack cradle craft cram crane crash crater crawl crazy cream credit creek crew cricket crime crisp critic crop cross crouch crowd crucial cruel cruise crumble crunch crush cry crystal cube culture cup cupboard curious current curtain curve cushion custom cute cycle dad damage damp dance danger daring dash daughter dawn day deal debate debris decade december decide decline decorate decrease deer defense define defy degree delay deliver demand demise denial dentist deny depart depend deposit depth deputy derive describe desert design desk despair destroy detail detect develop device devote diagram dial diamond diary dice diesel diet differ digital dignity dilemma dinner dinosaur direct dirt disagree discover disease dish dismiss disorder display distance divert divide divorce dizzy doctor document dog doll dolphin domain donate donkey donor door dose double dove draft dragon drama drastic draw dream dress drift drill drink drip drive drop drum dry duck dumb dune during dust dutch duty dwarf dynamic eager eagle early earn earth easily east easy echo ecology economy edge edit educate effort egg eight either elbow elder electric elegant element elephant elevator elite else embark embody embrace emerge emotion employ empower empty enable enact end endless endorse enemy energy enforce engage engine enhance enjoy enlist enough enrich enroll ensure enter entire entry envelope episode equal equip era erase erode erosion error erupt escape essay essence estate eternal ethics evidence evil evoke evolve exact example excess exchange excite exclude excuse execute exercise exhaust exhibit exile exist exit exotic expand expect expire explain expose express extend extra eye eyebrow fabric face faculty fade faint faith fall false fame family famous fan fancy fantasy farm fashion fat fatal father fatigue fault favorite feature february federal fee feed feel female fence festival fetch fever few fiber fiction field figure file film filter final find fine finger finish fire firm first fiscal fish fit fitness fix flag flame flash flat flavor flee flight flip float flock floor flower fluid flush fly foam focus fog foil fold follow food foot force forest forget fork fortune forum forward fossil foster found fox fragile frame frequent fresh friend fringe frog front frost frown frozen fruit fuel fun funny furnace fury future gadget gain galaxy gallery game gap garage garbage garden garlic garment gas gasp gate gather gauge gaze general genius genre gentle genuine gesture ghost giant gift giggle ginger giraffe girl give glad glance glare glass glide glimpse globe gloom glory glove glow glue goat goddess gold good goose gorilla gospel gossip govern gown grab grace grain grant grape grass gravity great green grid grief grit grocery group grow grunt guard guess guide guilt guitar gun gym habit hair half hammer hamster hand happy harbor hard harsh harvest hat have hawk hazard head health heart heavy hedgehog height hello helmet help hen hero hidden high hill hint hip hire history hobby hockey hold hole holiday hollow home honey hood hope horn horror horse hospital host hotel hour hover hub huge human humble humor hundred hungry hunt hurdle hurry hurt husband hybrid ice icon idea identify idle ignore ill illegal illness image imitate immense immune impact impose improve impulse inch include income increase index indicate indoor industry infant inflict inform inhale inherit initial inject injury inmate inner innocent input inquiry insane insect inside inspire install intact interest into invest invite involve iron island isolate issue item ivory jacket jaguar jar jazz jealous jeans jelly jewel job join joke journey joy judge juice jump jungle junior junk just kangaroo keen keep ketchup key kick kid kidney kind kingdom kiss kit kitchen kite kitten kiwi knee knife knock know lab label labor ladder lady lake lamp language laptop large later latin laugh laundry lava law lawn lawsuit layer lazy leader leaf learn leave lecture left leg legal legend leisure lemon lend length lens leopard lesson letter level liar liberty library license life lift light like limb limit link lion liquid list little live lizard load loan lobster local lock logic lonely long loop lottery loud lounge love loyal lucky luggage lumber lunar lunch luxury lyrics machine mad magic magnet maid mail main major make mammal man manage mandate mango mansion manual maple marble march margin marine market marriage mask mass master match material math matrix matter maximum maze meadow mean measure meat mechanic medal media melody melt member memory mention menu mercy merge merit merry mesh message metal method middle midnight milk million mimic mind minimum minor minute miracle mirror misery miss mistake mix mixed mixture mobile model modify mom moment monitor monkey monster month moon moral more morning mosquito mother motion motor mountain mouse move movie much muffin mule multiply muscle museum mushroom music must mutual myself mystery myth naive name napkin narrow nasty nation nature near neck need negative neglect neither nephew nerve nest net network neutral never news next nice night noble noise nominee noodle normal north nose notable note nothing notice novel now nuclear number nurse nut oak obey object oblige obscure observe obtain obvious occur ocean october odor off offer office often oil okay old olive olympic omit once one onion online only open opera opinion oppose option orange orbit orchard order ordinary organ orient original orphan ostrich other outdoor outer output outside oval oven over own owner oxygen oyster ozone pact paddle page pair palace palm panda panel panic panther paper parade parent park parrot party pass patch path patient patrol pattern pause pave payment peace peanut pear peasant pelican pen penalty pencil people pepper perfect permit person pet phone photo phrase physical piano picnic picture piece pig pigeon pill pilot pink pioneer pipe pistol pitch pizza place planet plastic plate play please pledge pluck plug plunge poem poet point polar pole police pond pony pool popular portion position possible post potato pottery poverty powder power practice praise predict prefer prepare present pretty prevent price pride primary print priority prison private prize problem process produce profit program project promote proof property prosper protect proud provide public pudding pull pulp pulse pumpkin punch pupil puppy purchase purity purpose purse push put puzzle pyramid quality quantum quarter question quick quit quiz quote rabbit raccoon race rack radar radio rail rain raise rally ramp ranch random range rapid rare rate rather raven raw razor ready real reason rebel rebuild recall receive recipe record recycle reduce reflect reform refuse region regret regular reject relax release relief rely remain remember remind remove render renew rent reopen repair repeat replace report require rescue resemble resist resource response result retire retreat return reunion reveal review reward rhythm rib ribbon rice rich ride ridge rifle right rigid ring riot ripple risk ritual rival river road roast robot robust rocket romance roof rookie room rose rotate rough round route royal rubber rude rug rule run runway rural sad saddle sadness safe sail salad salmon salon salt salute same sample sand satisfy satoshi sauce sausage save say scale scan scare scatter scene scheme school science scissors scorpion scout scrap screen script scrub sea search season seat second secret section security seed seek segment select sell seminar senior sense sentence series service session settle setup seven shadow shaft shallow share shed shell sheriff shield shift shine ship shiver shock shoe shoot shop short shoulder shove shrimp shrug shuffle shy sibling sick side siege sight sign silent silk silly silver similar simple since sing siren sister situate six size skate sketch ski skill skin skirt skull slab slam sleep slender slice slide slight slim slogan slot slow slush small smart smile smoke smooth snack snake snap sniff snow soap soccer social sock soda soft solar soldier solid solution solve someone song soon sorry sort soul sound soup source south space spare spatial spawn speak special speed spell spend sphere spice spider spike spin spirit split spoil sponsor spoon sport spot spray spread spring spy square squeeze squirrel stable stadium staff stage stairs stamp stand start state stay steak steel stem step stereo stick still sting stock stomach stone stool story stove strategy street strike strong struggle student stuff stumble style subject submit subway success such sudden suffer sugar suggest suit summer sun sunny sunset super supply supreme sure surface surge surprise surround survey suspect sustain swallow swamp swap swarm swear sweet swift swim swing switch sword symbol symptom syrup system table tackle tag tail talent talk tank tape target task taste tattoo taxi teach team tell ten tenant tennis tent term test text thank that theme then theory there they thing this thought three thrive throw thumb thunder ticket tide tiger tilt timber time tiny tip tired tissue title toast tobacco today toddler toe together toilet token tomato tomorrow tone tongue tonight tool tooth top topic topple torch tornado tortoise toss total tourist toward tower town toy track trade traffic tragic train transfer trap trash travel tray treat tree trend trial tribe trick trigger trim trip trophy trouble truck true truly trumpet trust truth try tube tuition tumble tuna tunnel turkey turn turtle twelve twenty twice twin twist two type typical ugly umbrella unable unaware uncle uncover under undo unfair unfold unhappy uniform unique unit universe unknown unlock until unusual unveil update upgrade uphold upon upper upset urban urge usage use used useful useless usual utility vacant vacuum vague valid valley valve van vanish vapor various vast vault vehicle velvet vendor venture venue verb verify version very vessel veteran viable vibrant vicious victory video view village vintage violin virtual virus visa visit visual vital vivid vocal voice void volcano volume vote voyage wage wagon wait walk wall walnut want warfare warm warrior wash wasp waste water wave way wealth weapon wear weasel weather web wedding weekend weird welcome west wet whale what wheat wheel when where whip whisper wide width wife wild will win window wine wing wink winner winter wire wisdom wise wish witness wolf woman wonder wood wool word work world worry worth wrap wreck wrestle wrist write wrong yard year yellow you young youth zebra zero zone zoo";
+
+  // words -> [entropy bits, checksum bits]
+  const VALID_LENGTHS = { 12: [128, 4], 15: [160, 5], 18: [192, 6], 21: [224, 7], 24: [256, 8] };
+
+  // Official BIP39 test vectors (entropy hex, mnemonic) from trezor/python-mnemonic vectors.json.
+  const SELF_TEST_VECTORS = [
+    ["00000000000000000000000000000000",
+     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"],
+    ["7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f",
+     "legal winner thank year wave sausage worth useful legal winner thank yellow"],
+    ["80808080808080808080808080808080",
+     "letter advice cage absurd amount doctor acoustic avoid letter advice cage above"],
+    ["ffffffffffffffffffffffffffffffff",
+     "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong"],
+    ["000000000000000000000000000000000000000000000000",
+     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon " +
+     "abandon abandon abandon abandon abandon agent"],
+    ["0000000000000000000000000000000000000000000000000000000000000000",
+     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon " +
+     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art"],
+    ["ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+     "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo vote"],
+  ];
+
+  // ---- SHA-256 (pure JS, so it works from file:// in every browser) ----
+  const K = new Uint32Array([
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+  ]);
+
+  function sha256(bytes) {
+    const len = bytes.length;
+    const padded = new Uint8Array(((len + 9 + 63) >> 6) << 6);
+    padded.set(bytes);
+    padded[len] = 0x80;
+    const bitLen = len * 8;
+    const dv = new DataView(padded.buffer);
+    dv.setUint32(padded.length - 8, Math.floor(bitLen / 0x100000000));
+    dv.setUint32(padded.length - 4, bitLen >>> 0);
+    const H = new Uint32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+                               0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]);
+    const W = new Uint32Array(64);
+    const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+    for (let off = 0; off < padded.length; off += 64) {
+      for (let i = 0; i < 16; i++) W[i] = dv.getUint32(off + i * 4);
+      for (let i = 16; i < 64; i++) {
+        const s0 = rotr(W[i - 15], 7) ^ rotr(W[i - 15], 18) ^ (W[i - 15] >>> 3);
+        const s1 = rotr(W[i - 2], 17) ^ rotr(W[i - 2], 19) ^ (W[i - 2] >>> 10);
+        W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
+      }
+      let a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (let i = 0; i < 64; i++) {
+        const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+        const ch = (e & f) ^ (~e & g);
+        const t1 = (h + S1 + ch + K[i] + W[i]) >>> 0;
+        const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+        const maj = (a & b) ^ (a & c) ^ (b & c);
+        const t2 = (S0 + maj) >>> 0;
+        h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      H[0] += a; H[1] += b; H[2] += c; H[3] += d; H[4] += e; H[5] += f; H[6] += g; H[7] += h;
+    }
+    const out = new Uint8Array(32);
+    const odv = new DataView(out.buffer);
+    for (let i = 0; i < 8; i++) odv.setUint32(i * 4, H[i]);
+    return out;
+  }
+
+  const toHex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  const pad = (s, n) => s.padStart(n, "0");
+
+  // ---- Wordlist ----
+  function normalize(text) {
+    return text.normalize("NFKD").trim().toLowerCase();
+  }
+
+  const WORDS = WORDLIST_TEXT.split(" ").map(normalize).filter(Boolean);
+  const INDEX = new Map(WORDS.map((w, i) => [w, i]));
+  const PREFIX = new Map(WORDS.map((w) => [w.slice(0, 4), w]));
+
+  function wordlistProblem() {
+    if (WORDS.length !== 2048 || INDEX.size !== 2048) return "expected 2048 unique words, got " + INDEX.size;
+    if (PREFIX.size !== 2048) return "4-letter prefixes are not unique";
+    const digest = toHex(sha256(new TextEncoder().encode(WORDS.join("\n") + "\n")));
+    if (digest !== OFFICIAL_WORDLIST_SHA256) return "SHA-256 is " + digest + ", not the official list";
+    return null;
+  }
+
+  // ---- Core (mirrors bip39_codec.py) ----
+  function resolveWord(token, position) {
+    const t = normalize(token);
+    if (INDEX.has(t)) return [t, INDEX.get(t)];
+    if (t.length >= 4 && PREFIX.has(t.slice(0, 4)) && PREFIX.get(t.slice(0, 4)).startsWith(t)) {
+      const word = PREFIX.get(t.slice(0, 4));
+      return [word, INDEX.get(word)];
+    }
+    throw new Error("Word #" + position + " is not a BIP39 word or unique 4-letter prefix");
+  }
+
+  function encode(text) {
+    const tokens = text.split(/\s+/).filter(Boolean);
+    if (!tokens.length) throw new Error("No words or prefixes provided");
+    return tokens.map((tok, i) => {
+      const [word, idx] = resolveWord(tok, i + 1);
+      return [word, idx, pad(idx.toString(2), 11)];
+    });
+  }
+
+  function decode(text) {
+    const bits = text.replace(/\s+/g, "");
+    if (!bits) throw new Error("No binary input provided");
+    if (!/^[01]+$/.test(bits)) throw new Error("Binary input may contain only 0, 1 and whitespace");
+    if (bits.length % 11) {
+      throw new Error("Binary length must be a multiple of 11; got " + bits.length +
+                      " (remainder " + (bits.length % 11) + ")");
+    }
+    const rows = [];
+    for (let i = 0; i < bits.length; i += 11) {
+      const chunk = bits.slice(i, i + 11);
+      const idx = parseInt(chunk, 2);
+      rows.push([WORDS[idx], idx, chunk]);
+    }
+    return rows;
+  }
+
+  function bitsToBytes(bits) {
+    const out = new Uint8Array(bits.length / 8);
+    for (let i = 0; i < out.length; i++) out[i] = parseInt(bits.slice(i * 8, i * 8 + 8), 2);
+    return out;
+  }
+
+  function checksumBits(entropyBits, csLen) {
+    return pad(sha256(bitsToBytes(entropyBits))[0].toString(2), 8).slice(0, csLen);
+  }
+
+  function checkChecksum(bitstream) {
+    const n = bitstream.length / 11;
+    if (!VALID_LENGTHS[n]) {
+      return { status: "SKIPPED", words: n, reason: n + " words is not a BIP39 length (12, 15, 18, 21 or 24)" };
+    }
+    const [entLen, csLen] = VALID_LENGTHS[n];
+    const entropyBits = bitstream.slice(0, entLen);
+    const expected = checksumBits(entropyBits, csLen);
+    const provided = bitstream.slice(entLen);
+    return {
+      status: provided === expected ? "VALID" : "INVALID", words: n,
+      entropyBits: entLen, checksumBits: csLen, provided, expected,
+      entropyHex: toHex(bitsToBytes(entropyBits)),
+    };
+  }
+
+  function validLastWords(firstWords) {
+    const head = firstWords.map((w) => pad(INDEX.get(w).toString(2), 11)).join("");
+    const n = firstWords.length + 1;
+    if (!VALID_LENGTHS[n]) throw new Error("Need 11, 14, 17, 20 or 23 words; got " + firstWords.length);
+    const [, csLen] = VALID_LENGTHS[n];
+    const freeBits = 11 - csLen;
+    const out = [];
+    for (let k = 0; k < 2 ** freeBits; k++) {
+      const tail = pad(k.toString(2), freeBits);
+      out.push(WORDS[parseInt(tail + checksumBits(head + tail, csLen), 2)]);
+    }
+    return out;
+  }
+
+  // ---- UI ----
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const group = (b) => b.slice(0, 4) + " " + b.slice(4, 8) + " " + b.slice(8);
+
+  function errorHtml(msg) {
+    return '<div class="status bad"><b>Error:</b> ' + esc(msg) + "</div>";
+  }
+
+  function renderRows(rows, showEntropy) {
+    let html = '<table><thead><tr><th class="num">#</th><th>Word</th><th class="num">Index</th><th>11-bit</th></tr></thead><tbody>';
+    rows.forEach(([w, idx, b], i) => {
+      html += '<tr><td class="num">' + (i + 1) + "</td><td>" + esc(w) + '</td><td class="num">' + idx +
+              "</td><td>" + group(b) + "</td></tr>";
+    });
+    html += "</tbody></table>";
+    const bitstream = rows.map((r) => r[2]).join("");
+    html += '<div class="phrase"><b>Phrase:</b> ' + esc(rows.map((r) => r[0]).join(" ")) + "</div>";
+    html += '<div class="bits"><b>Binary:</b> ' + rows.map((r) => r[2]).join(" ") + "</div>";
+    const r = checkChecksum(bitstream);
+    if (r.status === "SKIPPED") {
+      html += '<div class="status warn"><b>Checksum skipped:</b> ' + esc(r.reason) + "</div>";
+    } else {
+      const cls = r.status === "VALID" ? "ok" : "bad";
+      html += '<div class="status ' + cls + '"><b>Checksum ' + r.status + "</b> (" + r.words + " words, " +
+              r.entropyBits + "-bit entropy + " + r.checksumBits + "-bit checksum)" +
+              '<div class="detail">Provided: ' + r.provided + "&nbsp;&nbsp;Expected: " + r.expected + "</div>" +
+              (showEntropy ? '<div class="detail">Entropy hex: ' + r.entropyHex + "</div>" : "") +
+              (r.status === "INVALID" ? "<div>At least one word or bit is wrong. Check each one against your backup.</div>" : "") +
+              "</div>";
+    }
+    return html;
+  }
+
+  const runners = {
+    encode() {
+      try { $("encOut").innerHTML = renderRows(encode($("encIn").value), $("encEntropy").checked); }
+      catch (e) { $("encOut").innerHTML = errorHtml(e.message); }
+    },
+    decode() {
+      try { $("decOut").innerHTML = renderRows(decode($("decIn").value), $("decEntropy").checked); }
+      catch (e) { $("decOut").innerHTML = errorHtml(e.message); }
+    },
+    last() {
+      try {
+        const words = encode($("lastIn").value).map((r) => r[0]);
+        const list = validLastWords(words);
+        $("lastOut").innerHTML = "<b>" + list.length + " valid final words:</b>" +
+          '<div class="words">' + list.map((w) => "<span>" + esc(w) + "</span>").join("") + "</div>";
+      } catch (e) { $("lastOut").innerHTML = errorHtml(e.message); }
+    },
+    test() {
+      const lines = [];
+      let ok = true;
+      const problem = wordlistProblem();
+      lines.push([!problem, "embedded wordlist matches official SHA-256" + (problem ? " (" + problem + ")" : "")]);
+      ok = ok && !problem;
+      for (const [entHex, phrase] of SELF_TEST_VECTORS) {
+        let passed = false, n = 0;
+        try {
+          const rows = encode(phrase);
+          n = rows.length;
+          const bitstream = rows.map((r) => r[2]).join("");
+          const r = checkChecksum(bitstream);
+          const roundtrip = decode(bitstream).map((x) => x[0]).join(" ") === phrase;
+          passed = r.status === "VALID" && r.entropyHex === entHex && roundtrip;
+        } catch (e) { passed = false; }
+        ok = ok && passed;
+        lines.push([passed, n + " words  " + entHex.slice(0, 8) + "…"]);
+      }
+      const bad = "abandon ".repeat(11) + "abandon";
+      const rejected = checkChecksum(encode(bad).map((r) => r[2]).join("")).status === "INVALID";
+      ok = ok && rejected;
+      lines.push([rejected, "bad checksum is rejected"]);
+      $("testOut").innerHTML =
+        '<table><tbody>' + lines.map(([p, t]) =>
+          '<tr><td style="color:var(--' + (p ? "ok" : "bad") + ');font-weight:600">' + (p ? "PASS" : "FAIL") +
+          "</td><td>" + esc(t) + "</td></tr>").join("") + "</tbody></table>" +
+        '<div class="status ' + (ok ? "ok" : "bad") + '"><b>' +
+        (ok ? "All checks passed." : "Self-test FAILED. Do not use this file; download a fresh copy.") + "</b></div>";
+    },
+  };
+
+  document.querySelectorAll("nav button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("nav button").forEach((b) => b.setAttribute("aria-selected", String(b === btn)));
+      document.querySelectorAll(".panel section").forEach((s) => { s.hidden = s.id !== "tab-" + btn.dataset.tab; });
+    });
+  });
+  document.querySelectorAll("[data-run]").forEach((b) => b.addEventListener("click", () => runners[b.dataset.run]()));
+  document.querySelectorAll("[data-clear]").forEach((b) => b.addEventListener("click", () => {
+    const k = b.dataset.clear;
+    $(k + "In").value = "";
+    $(k + "Out").innerHTML = "";
+  }));
+  document.querySelectorAll("[data-mask]").forEach((cb) => cb.addEventListener("change", () => {
+    $(cb.dataset.mask).classList.toggle("masked", !cb.checked);
+  }));
+  ["encIn", "decIn", "lastIn"].forEach((id) => $(id).addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      runners[id === "encIn" ? "encode" : id === "decIn" ? "decode" : "last"]();
+    }
+  }));
+  ["encEntropy", "decEntropy"].forEach((id) => $(id).addEventListener("change", () => {
+    const out = id === "encEntropy" ? "encOut" : "decOut";
+    if ($(out).innerHTML) runners[id === "encEntropy" ? "encode" : "decode"]();
+  }));
+
+  // Clear everything when the page is hidden or left, so nothing lingers in a background tab.
+  window.addEventListener("pagehide", () => {
+    ["encIn", "decIn", "lastIn"].forEach((id) => { $(id).value = ""; });
+    ["encOut", "decOut", "lastOut"].forEach((id) => { $(id).innerHTML = ""; });
+  });
+
+  const updateNet = () => { $("netBanner").hidden = !navigator.onLine; };
+  window.addEventListener("online", updateNet);
+  window.addEventListener("offline", updateNet);
+  updateNet();
+
+  const problem = wordlistProblem();
+  if (problem) {
+    $("listBanner").hidden = false;
+    $("listBanner").innerHTML = "<b>Wordlist check failed:</b> " + esc(problem) +
+      ". This file may have been modified. Do not use it.";
+    document.querySelectorAll("[data-run]").forEach((b) => { if (b.dataset.run !== "test") b.disabled = true; });
+  }
+})();
+</script>
+</body>
+</html>

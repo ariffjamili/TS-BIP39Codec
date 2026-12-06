@@ -15,8 +15,9 @@ A step-by-step guide for people who have never worked with a seed phrase before.
 9. [Step 6: Read your backup back into words](#step-6-read-your-backup-back-into-words)
 10. [Extra: Find a missing last word](#extra-find-a-missing-last-word)
 11. [Step 7: Clean up](#step-7-clean-up)
-12. [Troubleshooting](#troubleshooting)
-13. [Glossary](#glossary)
+12. [The browser edition: no Python needed](#the-browser-edition-no-python-needed)
+13. [Troubleshooting](#troubleshooting)
+14. [Glossary](#glossary)
 
 ## What a seed phrase is
 
@@ -34,6 +35,13 @@ Because there are 2048 words, each word can be written as a number from 0 to 204
 
 The tool never connects to the internet and never touches your wallet.
 
+**Two editions, same results:**
+
+- **Command line** (`bip39_codec.py`): runs in a terminal and needs Python. Steps 1 to 7 cover this edition.
+- **Browser** (`bip39_codec.html`): one file you open in a web browser. No Python, no installation, and it works on a phone or tablet too. See [The browser edition](#the-browser-edition-no-python-needed).
+
+Pick whichever you find easier. If you are not comfortable with a terminal, use the browser edition.
+
 ## Safety rules
 
 Breaking any one of these rules can cost you everything in the wallet.
@@ -50,9 +58,9 @@ Breaking any one of these rules can cost you everything in the wallet.
 
 | Item | Details |
 | --- | --- |
-| A computer | Mac, Windows or Ubuntu Linux. A spare computer you can keep offline is best. |
-| Python 3.9 or newer | Step 1 shows how to check or install it. |
-| This project's files | `bip39_codec.py` and `english.txt`, in the same folder |
+| A computer | Mac, Windows or Ubuntu Linux. A spare computer you can keep offline is best. For the browser edition, a phone or tablet also works. |
+| Python 3.9 or newer | Command-line edition only. Step 1 shows how to check or install it. |
+| This project's files | Command line: `bip39_codec.py` and `english.txt`, in the same folder. Browser: only `bip39_codec.html`. |
 | Pen and paper, or a metal backup plate | To record the result |
 
 Download everything while you are online. You switch the internet off before you use your real words.
@@ -229,6 +237,58 @@ Only one of them is yours. To find which, restore the wallet in your wallet app 
 
 As long as you used the hidden prompt, your words were not saved in the computer's command history.
 
+## The browser edition: no Python needed
+
+`bip39_codec.html` does everything Steps 3 to 6 do, inside a web browser. The wordlist is built into the file, so you need nothing else. Every safety rule above still applies.
+
+### Get the file
+
+1. While online, go to the [project page](https://github.com/ariffjamili/TS-BIP39Codec) and click `bip39_codec.html`.
+2. Click the **Download raw file** button (the arrow pointing down, at the top right of the file view).
+3. Keep the file somewhere easy to find, such as your Desktop or a USB stick. On a phone, save it to the Files app.
+
+Download it from the project page only. A copy someone sends you could have been changed to steal your words.
+
+### Run the self-test
+
+1. Double-click the file. It opens in your web browser. On a phone, open it from the Files app.
+2. Click the **Self-test** tab, then **Run self-test**.
+3. You should see 9 lines, all saying **PASS**, and then "All checks passed." The first line checks that the built-in wordlist is the official one.
+
+If any line says **FAIL**, or a red "Wordlist check failed" banner appears, don't use the file. Download a fresh copy.
+
+### Switch off the internet
+
+1. Turn off Wi-Fi and mobile data, and unplug any network cable. On a phone, turning on airplane mode does this.
+2. Close the browser tab and open the file again.
+3. If a red banner says **This device looks online**, the internet is still on. Switch it off before going further.
+
+### Practise, then convert your real words
+
+The tabs match the command-line steps:
+
+| Tab | Same as |
+| --- | --- |
+| **Words to binary** | [Step 5](#step-5-convert-your-real-words-to-0s-and-1s): words to 0s and 1s |
+| **Binary to words** | [Step 6](#step-6-read-your-backup-back-into-words): check your backup |
+| **Find last word** | [Find a missing last word](#extra-find-a-missing-last-word) |
+
+1. Practise first. Open **Words to binary**, tick **Show input**, type the test phrase from [Step 4](#step-4-practise-with-the-test-phrase) and click **Convert**. The result should end with **Checksum VALID**.
+2. For your real words, untick **Show input**. Your typing then shows as dots. Type your words and click **Convert**. On a computer, Ctrl + Enter (Cmd + Enter on a Mac) also converts.
+3. Read the result the same way as in Step 5: **Checksum VALID** means the phrase is consistent, **Checksum INVALID** means a word is wrong or two are swapped.
+4. Copy the **11-bit** column onto your backup by hand.
+5. Check the backup on the **Binary to words** tab, typing the 0s and 1s from your backup, not from the screen.
+
+Leave **Show entropy** unticked. The entropy is your seed in another form.
+
+### Clean up
+
+1. Click **Clear** on each tab you used.
+2. Close the browser completely, not just the tab.
+3. Shut the device down, or restart the phone, before you switch the internet back on.
+
+The page saves nothing: no history of your input, no cookies and no stored data. It also clears itself when you close or leave the tab.
+
 ## Troubleshooting
 
 | What you see | What it means | What to do |
@@ -243,6 +303,10 @@ As long as you used the hidden prompt, your words were not saved in the computer
 | `Checksum SKIPPED` | The word count isn't 12, 15, 18, 21 or 24 | Check you typed every word, once each. |
 | Nothing appears as I type | The prompt hides input on purpose | Keep typing and press Enter. |
 | A self-test line says `FAIL` | The tool or word file is damaged | Download the project again. Don't use the tool until every line says PASS. |
+| Browser: red **Wordlist check failed** banner | The HTML file has been changed or damaged | Delete it and download a fresh copy from the project page. |
+| Browser: red **This device looks online** banner | Wi-Fi, mobile data or a cable is still connected | Switch the internet off. The banner disappears by itself. |
+| Browser: my typing shows as dots | Input is hidden on purpose | Keep typing, or tick **Show input** for practice only. |
+| Browser: the file opens as text, or a download prompt appears | The device opened it with the wrong app | Open it with a browser: right-click, then **Open with**, and choose your browser. |
 
 ## Glossary
 
@@ -252,3 +316,4 @@ As long as you used the hidden prompt, your words were not saved in the computer
 - **Checksum:** a small check value hidden in the last word. It catches copying mistakes.
 - **Entropy:** the random number your seed phrase represents. It is as secret as the words.
 - **Terminal:** the window where you type commands.
+- **Browser edition:** `bip39_codec.html`, the version of the tool that runs in a web browser.

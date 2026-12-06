@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `bip39_codec.html`: a single-file browser edition that works offline with no installation. It has encode, decode, checksum, last-word and self-test modes, an embedded wordlist checked against the official SHA-256 hash, hidden input by default and a Content-Security-Policy that blocks network requests.
+- User guide section on the browser edition, and a README section on when `bip39_codec.html` must be updated to match `bip39_codec.py` or `english.txt`.
+
 ## [1.0.0] - 2026-12-06
 
 ### Added
